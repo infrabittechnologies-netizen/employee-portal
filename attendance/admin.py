@@ -87,7 +87,20 @@ class AttendanceAdmin(admin.ModelAdmin):
 
     @admin.action(description='Mark selected records as Absent')
     def mark_as_absent(self, request, queryset):
-        updated = queryset.update(status='absent')
+        from decimal import Decimal
+        from salary.deductions import sync_attendance_deduction
+
+        updated = 0
+        for record in queryset:
+            record.status = 'absent'
+            record.check_in = None
+            record.check_out = None
+            record.work_hours = Decimal('0.00')
+            record.is_late = False
+            record.save()
+            # Apply the matching full-day salary deduction for each record.
+            sync_attendance_deduction(record)
+            updated += 1
         self.message_user(request, f'{updated} record(s) marked as Absent.')
 
     @admin.action(description='Mark selected records as Late')

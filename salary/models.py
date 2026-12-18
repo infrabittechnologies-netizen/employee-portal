@@ -54,6 +54,7 @@ class Payslip(models.Model):
 
 class SalaryDeduction(models.Model):
     REASON_CHOICES = [
+        ('fine', 'Fine'),
         ('absent', 'Absent'),
         ('unpaid_leave', 'Unpaid Leave'),
         ('late', 'Late Arrival'),

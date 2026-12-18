@@ -655,6 +655,12 @@ def mark_absent_view(request, pk=None):
             },
         )
 
+        # Apply the full-day salary deduction for this absence immediately so it
+        # reflects everywhere (dashboard, my-salary, payslip) without waiting for
+        # the daily finaliser or payslip generation.
+        from salary.deductions import sync_attendance_deduction
+        sync_attendance_deduction(attendance)
+
         action = 'marked' if created else 'updated'
         messages.success(
             request,

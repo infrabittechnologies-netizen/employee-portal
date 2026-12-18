@@ -713,3 +713,163 @@ def employee_reset_device_view(request, pk):
         )
 
     return redirect('accounts:employee_detail', pk=employee.pk)
+
+
+# ---------------------------------------------------------------------------
+# Work schedule & breaks (admin, tenant-scoped)
+# ---------------------------------------------------------------------------
+
+@admin_required
+def work_schedule_view(request):
+    """Admin: edit this tenant's shift start/end and break window times.
+
+    Writes the tenant-root's ``TenantSchedule`` row. Changes take effect
+    immediately for every user in the tenant (``resolve_schedule`` reads it
+    fresh on each request) and for the salary deduction engine. Break windows
+    can be re-timed/re-labelled but not added or removed here.
+    """
+    import datetime as _dt
+    from .models import TenantSchedule
+    from attendance.schedule import resolve_schedule
+
+    root = tenant_root(request.user) or request.user
+    cfg = TenantSchedule.objects.filter(admin=root).first()
+
+    def _fmt(t):
+        return t.strftime('%H:%M') if t else ''
+
+    def _parse(s):
+        s = (s or '').strip()
+        if not s:
+            return None
+        try:
+            parts = s.split(':')
+            return _dt.time(int(parts[0]), int(parts[1]) if len(parts) > 1 else 0)
+        except (ValueError, IndexError):
+            return None
+
+    def _shift_time(t, minutes):
+        return (_dt.datetime.combine(_dt.date(2000, 1, 1), t)
+                + _dt.timedelta(minutes=minutes)).time()
+
+    if request.method == 'POST':
+        work_start = _parse(request.POST.get('work_start'))
+        work_end = _parse(request.POST.get('work_end'))
+        errors = []
+        if not work_start or not work_end:
+            errors.append('Valid shift start and end times are required.')
+        elif work_start >= work_end:
+            errors.append('Shift start must be before shift end.')
+
+        try:
+            n_breaks = int(request.POST.get('break_count', '0'))
+        except ValueError:
+            n_breaks = 0
+
+        existing_breaks = list(cfg.breaks) if (cfg and cfg.breaks) else []
+        new_breaks = []
+        for i in range(n_breaks):
+            bs = _parse(request.POST.get(f'break_{i}_start'))
+            be = _parse(request.POST.get(f'break_{i}_end'))
+            label = (request.POST.get(f'break_{i}_label') or '').strip() or f'Break {i + 1}'
+            if bs is None or be is None:
+                errors.append(f'"{label}": both start and end times are required.')
+                continue
+            if bs >= be:
+                errors.append(f'"{label}": start must be before end.')
+                continue
+            if work_start and work_end and (bs < work_start or be > work_end):
+                errors.append(
+                    f'"{label}" must fall within the shift '
+                    f'({_fmt(work_start)}–{_fmt(work_end)}).'
+                )
+                continue
+            # Preserve the deductible flag from the existing row at this index.
+            deductible = True
+            if i < len(existing_breaks):
+                deductible = bool(existing_breaks[i].get('deductible', True))
+            new_breaks.append({
+                'start': _fmt(bs), 'end': _fmt(be),
+                'label': label, 'deductible': deductible,
+            })
+
+        if errors:
+            for e in errors:
+                messages.error(request, e)
+            return redirect('accounts:work_schedule')
+
+        # Preserve the current check-in / check-out offsets (or default 10 min).
+        if cfg:
+            early_off = ((cfg.work_start.hour * 60 + cfg.work_start.minute)
+                         - (cfg.checkin_open.hour * 60 + cfg.checkin_open.minute))
+            late_off = ((cfg.checkout_max.hour * 60 + cfg.checkout_max.minute)
+                        - (cfg.work_end.hour * 60 + cfg.work_end.minute))
+            working_days = cfg.working_days
+            bersm = cfg.break_early_restart_minutes
+            commission_enabled = cfg.commission_enabled
+            enforce = cfg.enforce_working_hours
+        else:
+            early_off = late_off = 10
+            sched = resolve_schedule(request.user)
+            working = sorted(set(range(7)) - set(sched.weekend_days))
+            working_days = ','.join(str(d) for d in working) or '0,1,2,3,4'
+            bersm = 5
+            commission_enabled = True
+            enforce = False
+
+        early_off = max(0, early_off)
+        late_off = max(0, late_off)
+
+        TenantSchedule.objects.update_or_create(
+            admin=root,
+            defaults={
+                'work_start': work_start,
+                'work_end': work_end,
+                'checkin_open': _shift_time(work_start, -early_off),
+                'checkout_max': _shift_time(work_end, late_off),
+                'working_days': working_days,
+                'breaks': new_breaks,
+                'break_early_restart_minutes': bersm,
+                'commission_enabled': commission_enabled,
+                'enforce_working_hours': enforce,
+            },
+        )
+        messages.success(
+            request,
+            'Work schedule updated. It now applies to everyone in your team.'
+        )
+        return redirect('accounts:work_schedule')
+
+    # GET — current values from the saved row, else from the effective schedule.
+    if cfg:
+        work_start, work_end = cfg.work_start, cfg.work_end
+        breaks = [{
+            'index': i,
+            'start': b.get('start', ''),
+            'end': b.get('end', ''),
+            'label': b.get('label') or f'Break {i + 1}',
+            'deductible': bool(b.get('deductible', True)),
+        } for i, b in enumerate(cfg.breaks or [])]
+        has_custom = True
+    else:
+        sched = resolve_schedule(request.user)
+        starts = [sched.shift_start[d] for d in sorted(sched.shift_start)]
+        work_start = sched.shift_start.get(0) or (starts[0] if starts else _dt.time(9, 0))
+        work_end = sched.shift_end
+        breaks = [{
+            'index': i,
+            'start': _fmt(bw.start),
+            'end': _fmt(bw.end),
+            'label': bw.label or f'Break {i + 1}',
+            'deductible': bw.deductible,
+        } for i, bw in enumerate(sched.breaks)]
+        has_custom = False
+
+    context = {
+        'work_start': _fmt(work_start),
+        'work_end': _fmt(work_end),
+        'breaks': breaks,
+        'break_count': len(breaks),
+        'has_custom': has_custom,
+    }
+    return render(request, 'accounts/work_schedule.html', context)

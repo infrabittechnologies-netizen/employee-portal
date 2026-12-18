@@ -149,7 +149,10 @@
             <tbody>
               {% for d in current_deductions %}
               <tr>
-                <td class="text-sm">{{ d.description|default:d.get_reason_display }}</td>
+                <td class="text-sm">
+                  {% if d.reason == 'fine' %}<span class="badge bg-danger-subtle text-danger me-1">Fine</span>{% endif %}
+                  {{ d.description|default:d.get_reason_display }}
+                </td>
                 <td class="text-sm text-end text-danger fw-medium">- PKR {{ d.amount|floatformat:0 }}</td>
               </tr>
               {% empty %}

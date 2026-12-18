@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Work Schedule & Breaks{% endblock %}
+{% block page_title %}Work Schedule & Breaks{% endblock %}
+{% block nav_work_schedule %}active{% endblock %}
+
+{% block breadcrumb %}
+  <li class="breadcrumb-item active">Work Schedule</li>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-8">
+
+    <div class="alert alert-info d-flex align-items-start gap-2 fade-in-up rounded-3">
+      <i class="fas fa-circle-info mt-1"></i>
+      <div class="text-sm">
+        Set your team's <strong>shift start/end</strong> and <strong>break times</strong>.
+        Changes apply immediately to <strong>everyone in your team</strong> — their dashboards,
+        break timers and salary deductions all follow these times.
+        {% if not has_custom %}
+        <div class="mt-1">You're currently on the default schedule. Saving will create your
+        team's own schedule (and makes the shift start the same on every working day).</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <form method="post" action="{% url 'accounts:work_schedule' %}">
+      {% csrf_token %}
+      <input type="hidden" name="break_count" value="{{ break_count }}">
+
+      <!-- Shift times -->
+      <div class="card fade-in-up delay-1 mb-3">
+        <div class="card-header">
+          <i class="fas fa-business-time text-primary me-2"></i>Shift Timing
+        </div>
+        <div class="card-body p-4">
+          <div class="row g-3">
+            <div class="col-6 col-md-4">
+              <label class="form-label text-sm fw-medium">Shift Start <span class="text-danger">*</span></label>
+              <input type="time" name="work_start" class="form-control" value="{{ work_start }}" required>
+            </div>
+            <div class="col-6 col-md-4">
+              <label class="form-label text-sm fw-medium">Shift End <span class="text-danger">*</span></label>
+              <input type="time" name="work_end" class="form-control" value="{{ work_end }}" required>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Breaks -->
+      <div class="card fade-in-up delay-2 mb-3">
+        <div class="card-header">
+          <i class="fas fa-mug-hot text-primary me-2"></i>Break Windows
+        </div>
+        <div class="card-body p-4">
+          {% if breaks %}
+          {% for b in breaks %}
+          <div class="row g-3 align-items-end {% if not forloop.first %}mt-1{% endif %}">
+            <div class="col-12 col-md-5">
+              <label class="form-label text-sm fw-medium">Break name</label>
+              <input type="text" name="break_{{ b.index }}_label" class="form-control"
+                     value="{{ b.label }}" maxlength="60">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label text-sm fw-medium">Start <span class="text-danger">*</span></label>
+              <input type="time" name="break_{{ b.index }}_start" class="form-control" value="{{ b.start }}" required>
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label text-sm fw-medium">End <span class="text-danger">*</span></label>
+              <input type="time" name="break_{{ b.index }}_end" class="form-control" value="{{ b.end }}" required>
+            </div>
+            <div class="col-12 col-md-1 pb-2">
+              {% if b.deductible %}
+              <span class="badge bg-warning-subtle text-warning" title="Overstaying this break is deducted">Paid-out</span>
+              {% else %}
+              <span class="badge bg-success-subtle text-success" title="Free time, never deducted">Free</span>
+              {% endif %}
+            </div>
+          </div>
+          {% if not forloop.last %}<hr class="my-3">{% endif %}
+          {% endfor %}
+          <div class="form-text mt-3">
+            Break times must fall within the shift. To add or remove breaks, contact support —
+            here you can re-time and rename existing breaks.
+          </div>
+          {% else %}
+          <p class="text-muted text-sm mb-0">No break windows configured.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{% url 'dashboard:dashboard' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+        <button type="submit" class="btn btn-primary px-4">
+          <i class="fas fa-save me-1"></i>Save Schedule
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

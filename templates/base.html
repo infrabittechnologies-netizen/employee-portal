@@ -174,6 +174,15 @@
       <i class="fas fa-file-invoice-dollar nav-icon"></i>
       <span class="nav-label">Salary Report</span>
     </a>
+
+    {% if request.user.is_admin %}
+    <a href="{% url 'accounts:work_schedule' %}"
+       class="nav-link {% block nav_work_schedule %}{% endblock %}"
+       data-tooltip="Work Schedule">
+      <i class="fas fa-business-time nav-icon"></i>
+      <span class="nav-label">Work Schedule</span>
+    </a>
+    {% endif %}
     {% endif %}
 
   </nav>
