@@ -3,8 +3,13 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.shortcuts import redirect
+from django.http import HttpResponse
 
 urlpatterns = [
+    # Lightweight liveness probe for Railway's healthcheck. Matches the exact
+    # path "/health" (no trailing slash) so APPEND_SLASH never 301-redirects the
+    # probe. Touches no DB/templates so it stays green while the app boots.
+    path('health', lambda request: HttpResponse('ok', content_type='text/plain'), name='health'),
     path('', lambda request: redirect('dashboard:dashboard'), name='home'),
     path('admin-site/', admin.site.urls),
     path('accounts/', include('accounts.urls', namespace='accounts')),
