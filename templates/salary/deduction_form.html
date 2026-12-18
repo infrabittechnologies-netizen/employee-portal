@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title|default:"Add Deduction" }}{% endblock %}
+{% block page_title %}{{ title|default:"Add Deduction" }}{% endblock %}
+
+{% block breadcrumb %}
+  <li class="breadcrumb-item"><a href="{% url 'salary:salary_report' %}">Salary</a></li>
+  <li class="breadcrumb-item active">Add Deduction</li>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-7">
+    <div class="card fade-in-up">
+      <div class="card-header">
+        <i class="fas fa-minus-circle text-danger me-2"></i>Add Deduction
+      </div>
+      <div class="card-body p-4">
+
+        {% if form.errors %}
+        <div class="alert alert-danger text-sm">
+          Please fix the highlighted fields.
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'salary:add_deduction' %}">
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Employee <span class="text-danger">*</span></label>
+            {{ form.employee }}
+            {% if form.employee.errors %}<div class="text-danger text-sm mt-1">{{ form.employee.errors.0 }}</div>{% endif %}
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-md-6 mb-3">
+              <label class="form-label fw-semibold">Reason <span class="text-danger">*</span></label>
+              {{ form.reason }}
+              {% if form.reason.errors %}<div class="text-danger text-sm mt-1">{{ form.reason.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-12 col-md-6 mb-3">
+              <label class="form-label fw-semibold">Amount (PKR) <span class="text-danger">*</span></label>
+              {{ form.amount }}
+              {% if form.amount.errors %}<div class="text-danger text-sm mt-1">{{ form.amount.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-6 mb-3">
+              <label class="form-label fw-semibold">Month <span class="text-danger">*</span></label>
+              {{ form.month }}
+              {% if form.month.errors %}<div class="text-danger text-sm mt-1">{{ form.month.errors.0 }}</div>{% endif %}
+            </div>
+            <div class="col-6 mb-3">
+              <label class="form-label fw-semibold">Year <span class="text-danger">*</span></label>
+              {{ form.year }}
+              {% if form.year.errors %}<div class="text-danger text-sm mt-1">{{ form.year.errors.0 }}</div>{% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Note <span class="text-muted fw-normal">(optional)</span></label>
+            {{ form.description }}
+            <div class="form-text">Shown in the employee's salary history (e.g. reason for the fine).</div>
+          </div>
+
+          <div class="alert alert-light border text-sm d-flex align-items-start gap-2">
+            <i class="fas fa-circle-info mt-1 text-danger"></i>
+            <div>This amount is deducted from the selected month's net salary and appears
+            in the employee's own salary history. Pick reason <strong>Fine</strong> to record a manual fine.</div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2">
+            <a href="{% url 'salary:salary_report' %}" class="btn btn-outline-secondary px-4">Cancel</a>
+            <button type="submit" class="btn btn-danger px-4">
+              <i class="fas fa-minus-circle me-1"></i>Add Deduction
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

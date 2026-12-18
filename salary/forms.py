@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from accounts.tenancy import scoped_user_qs
 from .models import SalaryDeduction, SalaryBonus, Payslip
 
 User = get_user_model()
@@ -42,6 +43,14 @@ class DeductionForm(forms.ModelForm):
         model = SalaryDeduction
         fields = ['employee', 'reason', 'description', 'amount', 'month', 'year']
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user is not None:
+            # Tenant isolation: only this admin's own team is selectable.
+            self.fields['employee'].queryset = scoped_user_qs(user).order_by(
+                'first_name', 'last_name'
+            )
+
 
 class BonusForm(forms.ModelForm):
     employee = forms.ModelChoiceField(
@@ -73,6 +82,13 @@ class BonusForm(forms.ModelForm):
         model = SalaryBonus
         fields = ['employee', 'title', 'amount', 'month', 'year']
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user is not None:
+            self.fields['employee'].queryset = scoped_user_qs(user).order_by(
+                'first_name', 'last_name'
+            )
+
 
 class GeneratePayslipForm(forms.Form):
     employee = forms.ModelChoiceField(
@@ -89,3 +105,10 @@ class GeneratePayslipForm(forms.Form):
         max_value=2030,
         widget=forms.Select(choices=YEAR_CHOICES, attrs={'class': 'form-select'}),
     )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user is not None:
+            self.fields['employee'].queryset = scoped_user_qs(user).order_by(
+                'first_name', 'last_name'
+            )

@@ -126,7 +126,7 @@ def payslip_detail_view(request, pk):
 @admin_required
 def generate_payslip_view(request):
     """Generate or update a payslip for an employee for a given month/year."""
-    form = GeneratePayslipForm(request.POST or None)
+    form = GeneratePayslipForm(request.POST or None, user=request.user)
 
     if request.method == 'POST' and form.is_valid():
         employee = form.cleaned_data['employee']
@@ -231,14 +231,20 @@ def generate_payslip_view(request):
 
 @admin_required
 def add_deduction_view(request):
-    """Add a salary deduction for an employee."""
-    form = DeductionForm(request.POST or None)
+    """Add a salary deduction for an employee (tenant-scoped)."""
+    form = DeductionForm(request.POST or None, user=request.user)
 
     if request.method == 'POST' and form.is_valid():
         deduction = form.save(commit=False)
         deduction.applied_by = request.user
+        deduction.source = 'manual'
         deduction.save()
-        messages.success(request, 'Deduction added successfully.')
+        _recalc_payslip_for(deduction.employee, deduction.month, deduction.year)
+        who = deduction.employee.get_full_name() or deduction.employee.username
+        messages.success(
+            request,
+            f'Deduction of PKR {deduction.amount:,.2f} added for {who}.'
+        )
         return redirect('salary:salary_report')
 
     context = {'form': form, 'title': 'Add Deduction'}
@@ -598,7 +604,7 @@ def emp_delete_bonus_view(request, pk):
 @admin_required
 def add_bonus_view(request):
     """Add a salary bonus for an employee."""
-    form = BonusForm(request.POST or None)
+    form = BonusForm(request.POST or None, user=request.user)
 
     if request.method == 'POST' and form.is_valid():
         bonus = form.save(commit=False)
